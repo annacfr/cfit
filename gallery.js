@@ -16,9 +16,9 @@ function artwork(d,i,index){
   <filter id="flow-${prefix}" x="-8%" y="-20%" width="116%" height="140%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".003 .005" numOctaves="1" seed="3" result="noise"/><feDisplacementMap in="SourceGraphic" in2="noise" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter>
   </defs><ellipse class="disc" cx="470.5" cy="500" rx="449.5" ry="461" fill="${d.circle}"/>
   ${image('hash',41,51,155,160)}${image('spark',603,412,97,96)}
-  <path fill="${d.blue}" d="M520 585C654 524 784 492 830 542C897 621 607 811 409 838C570 791 790 635 756 563C733 519 608 551 520 585ZM260 700C153 783 100 862 177 870C222 876 273 864 334 849C246 870 161 865 165 818C168 780 218 730 260 700Z"/>
+  <path class="orbit" fill="${d.blue}" d="M520 585C654 524 784 492 830 542C897 621 607 811 409 838C570 791 790 635 756 563C733 519 608 551 520 585ZM260 700C153 783 100 862 177 870C222 876 273 864 334 849C246 870 161 865 165 818C168 780 218 730 260 700Z"/>
   <ellipse cx="138" cy="1031" rx="92" ry="95.5" fill="${d.circle}"/><ellipse cx="710.5" cy="1099" rx="122" ry="128" fill="${d.circle}"/>
-  <g class="pair">${image('hightops',225,355,335,763)}</g>${header}
+  <g class="shoe-art"><g class="pair">${image('hightops',225,355,335,763)}</g></g>${header}
   <g filter="url(#flow-${prefix})"><g mask="url(#wave-${prefix})"><rect x="10" y="1077" width="925" height="284" fill="${d.blue}"/></g></g>${caption}</svg>`;
 }
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -54,7 +54,22 @@ const beads = [[-.65,-.48,.027], [.28,-.72,.016], [.68,-.2,.038], [-.3,.32,.018]
   liquid.append(bead);
   return {bead,dx,dy,size};
 });
+
 gallery.append(liquid);
+
+// Keep the spinning illustration above the colour while the posters change underneath.
+const foreground = document.createElement('div');
+foreground.className = 'transition-art';
+foreground.setAttribute('aria-hidden', 'true');
+const flight = document.createElementNS(ns, 'svg');
+flight.setAttribute('viewBox', '0 0 941 1672');
+const orbit = scenes[0].section.querySelector('.orbit').cloneNode(true);
+const shoes = document.createElementNS(ns, 'g');
+shoes.append(scenes[0].section.querySelector('.shoe-art image').cloneNode(true));
+flight.append(orbit, shoes);
+foreground.append(flight);
+gallery.append(foreground);
+
 
 function ease(value, start, end) {
   const t = Math.min(1, Math.max(0, (value - start) / (end - start)));
@@ -76,7 +91,11 @@ let active = -1;
 function render() {
   frame = 0;
   if (reduce.matches) {
-    for (const {section} of scenes) section.inert = false;
+    for (const {section} of scenes) {
+      section.inert = false;
+      section.style.removeProperty('--zoom');
+      section.style.removeProperty('--art-opacity');
+    }
     active = -1;
     return;
   }
@@ -84,7 +103,7 @@ function render() {
   const position = Math.max(0, Math.min(drops.length, scrollY / stride));
   const index = Math.min(drops.length - 1, Math.floor(position));
   const t = position - index;
-  const current = t < .52 ? index : index + 1;
+  const current = t < .46 ? index : index + 1;
   if (active !== current) {
     scenes.forEach(({section}, i) => {
       section.classList.toggle('visible', i === current);
@@ -101,8 +120,8 @@ function render() {
   const rx = box.width * 449.5 / 941;
   const ry = box.height * 461 / 1672;
   const cover = Math.hypot(width / 2, Math.max(cy,height-cy)) * 1.15;
-  const grow = ease(t,.035,.49);
-  const drain = ease(t,.56,.96);
+  const grow = ease(t,.035,.44);
+  const drain = ease(t,.47,.86);
   const bend = Math.sin(Math.PI * drain);
   const x = cx + width * .14 * drain;
   const y = cy + height * .32 * drain;
@@ -110,7 +129,22 @@ function render() {
   const sy = (ry + (cover-ry)*grow) * (1-drain);
   scene.section.style.setProperty('--zoom', current === index ? 1 + (cover/rx - 1)*grow : 1);
   scene.warp.setAttribute('scale', String(55 * (current === index ? grow : 1-drain)));
-  liquid.style.opacity = ease(t,.035,.32);
+  liquid.style.opacity = ease(t,.035,.25);
+
+  // The same scroll position controls both spins, so reversing scroll rewinds them.
+  const spin = ease(t, .025, .86);
+  const takeover = ease(t, .025, .09);
+  const arrival = ease(t, .71, .94);
+  const lift = Math.sin(Math.PI * spin);
+  foreground.style.left = `${box.left}px`;
+  foreground.style.top = `${box.top}px`;
+  foreground.style.width = `${box.width}px`;
+  foreground.style.height = `${box.height}px`;
+  foreground.style.opacity = takeover * (1-arrival);
+  scene.section.style.setProperty('--art-opacity', current === index ? 1-takeover : arrival);
+  orbit.setAttribute('fill', drops[index].blue);
+  orbit.setAttribute('transform', `translate(470 740) rotate(${spin*540}) scale(${1+.6*lift}) translate(-470 -740)`);
+  shoes.setAttribute('transform', `translate(390 ${740-95*lift}) rotate(${spin*360}) scale(${1+.22*lift}) translate(-390 -740)`);
   liquid.style.fill = drops[index].circle;
   drop.setAttribute('d', outline(drain));
   drop.setAttribute('transform', `translate(${x} ${y}) rotate(${-16*bend}) scale(${sx} ${sy})`);
