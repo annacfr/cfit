@@ -16,10 +16,10 @@ function artwork(d,i,index){
   <filter id="flow-${prefix}" x="-8%" y="-20%" width="116%" height="140%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".003 .005" numOctaves="1" seed="3" result="noise"/><feDisplacementMap in="SourceGraphic" in2="noise" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter>
   </defs><ellipse class="disc" cx="470.5" cy="500" rx="449.5" ry="461" fill="${d.circle}"/>
   ${image('hash',41,51,155,160)}${image('spark',603,412,97,96)}
-  <path fill="${d.blue}" d="M520 585C654 524 784 492 830 542C897 621 607 811 409 838C570 791 790 635 756 563C733 519 608 551 520 585ZM260 700C153 783 100 862 177 870C222 876 273 864 334 849C246 870 161 865 165 818C168 780 218 730 260 700Z"/>
+  <path class="orbit" fill="${d.blue}" d="M520 585C654 524 784 492 830 542C897 621 607 811 409 838C570 791 790 635 756 563C733 519 608 551 520 585ZM260 700C153 783 100 862 177 870C222 876 273 864 334 849C246 870 161 865 165 818C168 780 218 730 260 700Z"/>
   <ellipse class="small-disc" cx="138" cy="1031" rx="92" ry="95.5" fill="${d.circle}"/><ellipse class="small-disc" cx="710.5" cy="1099" rx="122" ry="128" fill="${d.circle}"/>
   <g class="pair">${image('hightops',225,355,335,763)}</g>${header}
-  <g class="bottom-wave" filter="url(#flow-${prefix})"><g mask="url(#wave-${prefix})"><rect x="10" y="1077" width="925" height="284" fill="${d.blue}"/></g></g>${caption}</svg>`;
+  <g filter="url(#flow-${prefix})"><g mask="url(#wave-${prefix})"><rect x="10" y="1077" width="925" height="284" fill="${d.blue}"/></g></g>${caption}</svg>`;
 }
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const sequence = [...drops, drops[0]];
@@ -53,23 +53,21 @@ const halves = [0,1].map(() => document.createElementNS(ns, 'path'));
 liquid.append(wholeCircle, ...halves);
 gallery.append(liquid);
 
-const waveLayer = document.createElement('div');
-waveLayer.className = 'wave-transition';
-waveLayer.setAttribute('aria-hidden', 'true');
-waveLayer.innerHTML = `<svg viewBox="0 0 941 1672">
+const arcLayer = document.createElement('div');
+arcLayer.className = 'arc-transition';
+arcLayer.setAttribute('aria-hidden', 'true');
+const arcPath = scenes[0].section.querySelector('.orbit').getAttribute('d');
+arcLayer.innerHTML = `<svg viewBox="0 0 941 1672">
   <defs>
-    <mask id="transition-wave-mask" mask-type="alpha" maskUnits="userSpaceOnUse" x="0" y="0" width="941" height="1672">
-      <image href="assets/wave.png" x="11" y="1078" width="923" height="282"/>
-    </mask>
-    ${[0,1,2].map(i => `<clipPath id="wave-piece-${i}"><rect x="${i*314}" y="1070" width="314" height="300"/></clipPath>`).join('')}
+    ${[0,1,2].map(i => `<clipPath id="arc-piece-${i}"><rect x="${100+i*250}" y="480" width="250" height="420"/></clipPath>`).join('')}
   </defs>
-  <g class="wave-spin">
-    ${[0,1,2].map(i => `<g class="wave-fragment"><g clip-path="url(#wave-piece-${i})"><g mask="url(#transition-wave-mask)"><rect x="0" y="1070" width="941" height="300"/></g></g></g>`).join('')}
+  <g class="arc-spin">
+    ${[0,1,2].map(i => `<g class="arc-fragment"><g clip-path="url(#arc-piece-${i})"><path d="${arcPath}"/></g></g>`).join('')}
   </g>
 </svg>`;
-gallery.append(waveLayer);
-const waveSpin = waveLayer.querySelector('.wave-spin');
-const fragments = [...waveLayer.querySelectorAll('.wave-fragment')];
+gallery.append(arcLayer);
+const arcSpin = arcLayer.querySelector('.arc-spin');
+const fragments = [...arcLayer.querySelectorAll('.arc-fragment')];
 
 function ease(value, start, end) {
   const t = Math.min(1, Math.max(0, (value - start) / (end - start)));
@@ -119,7 +117,7 @@ function render() {
       section.style.removeProperty('--zoom');
       section.style.removeProperty('--small-opacity');
       section.style.removeProperty('--small-fill');
-      section.style.removeProperty('--wave-opacity');
+      section.style.removeProperty('--arc-opacity');
     }
     active = -1;
     return;
@@ -159,8 +157,8 @@ function render() {
   scene.section.style.setProperty('--zoom',current === index ? circleX/rx : 1);
   scene.section.style.setProperty('--small-opacity',current === index ? 1 : ease(t,.96,1));
   scene.section.style.setProperty('--small-fill',current === index ? drops[index].circle : colour);
-  scene.section.style.setProperty('--wave-opacity',current === index ? 1-ease(t,.025,.09) : ease(t,.7,.9));
-  scene.warp.setAttribute('scale',String(45*Math.sin(Math.PI*t)));
+  scene.section.style.setProperty('--arc-opacity',current === index ? 1-ease(t,.025,.09) : ease(t,.7,.9));
+  scene.warp.setAttribute('scale',String(55*(current === index ? grow : 1-split)));
   liquid.style.opacity = ease(t,.035,.25)*(1-ease(t,.96,1));
   liquid.style.fill = colour;
   wholeCircle.style.display = split === 0 ? '' : 'none';
@@ -173,22 +171,22 @@ function render() {
     half.setAttribute('d',halfOutline(i,split,cx,cy,circleX,circleY,destinations[i]));
   });
 
-  // Only the bottom wave spins. Its three pieces separate as the circle opens.
+  // The blue arc beside the sneakers spins and separates as the circle opens.
   const spin = ease(t,.025,.68);
   const fracture = ease(t,.36,.78);
-  waveLayer.style.left = `${box.left}px`;
-  waveLayer.style.top = `${box.top}px`;
-  waveLayer.style.width = `${box.width}px`;
-  waveLayer.style.height = `${box.height}px`;
-  waveLayer.style.opacity = ease(t,.025,.09)*(1-ease(t,.67,.87));
-  waveLayer.style.fill = drops[index].blue;
-  waveSpin.setAttribute('transform',`translate(470 ${1215-420*spin}) rotate(${spin*-230}) scale(${1+.15*Math.sin(Math.PI*spin)}) translate(-470 -1215)`);
+  arcLayer.style.left = `${box.left}px`;
+  arcLayer.style.top = `${box.top}px`;
+  arcLayer.style.width = `${box.width}px`;
+  arcLayer.style.height = `${box.height}px`;
+  arcLayer.style.opacity = ease(t,.025,.09)*(1-ease(t,.67,.87));
+  arcLayer.style.fill = drops[index].blue;
+  arcSpin.setAttribute('transform',`translate(470 ${700-70*spin}) rotate(${spin*-230}) scale(${1+.3*Math.sin(Math.PI*spin)}) translate(-470 -700)`);
   fragments.forEach((fragment,i) => {
     const direction = i-1;
     const x = direction*250*fracture;
     const y = (i === 1 ? -180 : 120)*fracture;
-    const pivot = i*314+157;
-    fragment.setAttribute('transform',`translate(${x} ${y}) rotate(${direction*42*fracture} ${pivot} 1215)`);
+    const pivot = 225+i*250;
+    fragment.setAttribute('transform',`translate(${x} ${y}) rotate(${direction*42*fracture} ${pivot} 700)`);
   });
 }
 

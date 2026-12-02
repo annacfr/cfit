@@ -25,10 +25,10 @@ dialog{background:#fefefe;color:#111;border:3px solid #111;border-radius:30px;wi
   #encore{display:none}
 }
 
-.wave-transition{display:none}
+.arc-transition{display:none}
 @media (prefers-reduced-motion:no-preference){
-  .wave-transition{display:block;position:fixed;z-index:3;pointer-events:none;opacity:0}
-  .wave-transition svg{display:block;width:100%;height:100%;overflow:visible}
+  .arc-transition{display:block;position:fixed;z-index:3;pointer-events:none;opacity:0}
+  .arc-transition svg{display:block;width:100%;height:100%;overflow:visible}
   .small-disc{opacity:var(--small-opacity,1);fill:var(--small-fill)}
-  .bottom-wave{opacity:var(--wave-opacity,1)}
+  .scene .orbit{opacity:var(--arc-opacity,1)}
 }
