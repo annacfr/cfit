@@ -48,30 +48,19 @@ const ns = 'http://www.w3.org/2000/svg';
 const liquid = document.createElementNS(ns, 'svg');
 liquid.classList.add('liquid');
 liquid.setAttribute('aria-hidden', 'true');
-const wholeCircle = document.createElementNS(ns, 'ellipse');
-const halves = [0,1].map(() => document.createElementNS(ns, 'path'));
-liquid.append(wholeCircle, ...halves);
+// A soft union gives the separating circles a rounded, narrowing connection.
+liquid.innerHTML = `<defs>
+  <filter id="circle-union" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="5" result="soft"/>
+    <feColorMatrix in="soft" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -8"/>
+  </filter>
+</defs><g filter="url(#circle-union)"><ellipse/><ellipse/></g>`;
+const circles = [...liquid.querySelectorAll('ellipse')];
 gallery.append(liquid);
-
-const arcLayer = document.createElement('div');
-arcLayer.className = 'arc-transition';
-arcLayer.setAttribute('aria-hidden', 'true');
-const arcPath = scenes[0].section.querySelector('.orbit').getAttribute('d');
-arcLayer.innerHTML = `<svg viewBox="0 0 941 1672">
-  <defs>
-    ${[0,1,2].map(i => `<clipPath id="arc-piece-${i}"><rect x="${100+i*250}" y="480" width="250" height="420"/></clipPath>`).join('')}
-  </defs>
-  <g class="arc-spin">
-    ${[0,1,2].map(i => `<g class="arc-fragment"><g clip-path="url(#arc-piece-${i})"><path d="${arcPath}"/></g></g>`).join('')}
-  </g>
-</svg>`;
-gallery.append(arcLayer);
-const arcSpin = arcLayer.querySelector('.arc-spin');
-const fragments = [...arcLayer.querySelectorAll('.arc-fragment')];
 
 function ease(value, start, end) {
   const t = Math.min(1, Math.max(0, (value - start) / (end - start)));
-  return t*t*(3-2*t);
+  return t*t*t*(t*(t*6-15)+10);
 }
 
 function mix(a, b, t) {
@@ -85,28 +74,6 @@ function mixColour(from, to, t) {
   return `rgb(${channels.join(',')})`;
 }
 
-// Match the two halves of the original ellipse, then round each half into a disc.
-function halfOutline(side, amount, cx, cy, rx, ry, destination) {
-  const start = side === 0 ? Math.PI : 0;
-  const points = [];
-  for (let step = 0; step <= 64; step++) {
-    const u = step/64;
-    const arc = Math.min(u/.75,1);
-    const angle = start + Math.PI*arc;
-    let x = Math.cos(angle);
-    let y = Math.sin(angle);
-    if (u > .75) {
-      x = Math.cos(start+Math.PI) * (1-2*(u-.75)/.25);
-      y = 0;
-    }
-    const roundAngle = start+2*Math.PI*u;
-    const targetX = destination.x + Math.cos(roundAngle)*destination.rx;
-    const targetY = destination.y + Math.sin(roundAngle)*destination.ry;
-    points.push(`${step === 0 ? 'M' : 'L'}${mix(cx+x*rx,targetX,amount).toFixed(2)} ${mix(cy+y*ry,targetY,amount).toFixed(2)}`);
-  }
-  return points.join(' ')+'Z';
-}
-
 let frame = 0;
 let active = -1;
 function render() {
@@ -117,7 +84,6 @@ function render() {
       section.style.removeProperty('--zoom');
       section.style.removeProperty('--small-opacity');
       section.style.removeProperty('--small-fill');
-      section.style.removeProperty('--arc-opacity');
     }
     active = -1;
     return;
@@ -145,7 +111,7 @@ function render() {
   const ry = 461*unit;
   const cover = Math.hypot(width/2,Math.max(cy,height-cy))*1.15;
   const grow = ease(t,.035,.44);
-  const split = ease(t,.47,.91);
+  const split = ease(t,.44,.94);
   const colour = mixColour(drops[index].circle,drops[(index+1)%drops.length].circle,ease(t,.88,.99));
   const circleX = mix(rx,cover,grow);
   const circleY = mix(ry,cover,grow);
@@ -157,36 +123,20 @@ function render() {
   scene.section.style.setProperty('--zoom',current === index ? circleX/rx : 1);
   scene.section.style.setProperty('--small-opacity',current === index ? 1 : ease(t,.96,1));
   scene.section.style.setProperty('--small-fill',current === index ? drops[index].circle : colour);
-  scene.section.style.setProperty('--arc-opacity',current === index ? 1-ease(t,.025,.09) : ease(t,.7,.9));
   scene.warp.setAttribute('scale',String(55*(current === index ? grow : 1-split)));
   liquid.style.opacity = ease(t,.035,.25)*(1-ease(t,.96,1));
   liquid.style.fill = colour;
-  wholeCircle.style.display = split === 0 ? '' : 'none';
-  wholeCircle.setAttribute('cx',cx);
-  wholeCircle.setAttribute('cy',cy);
-  wholeCircle.setAttribute('rx',circleX);
-  wholeCircle.setAttribute('ry',circleY);
-  halves.forEach((half,i) => {
-    half.style.display = split === 0 ? 'none' : '';
-    half.setAttribute('d',halfOutline(i,split,cx,cy,circleX,circleY,destinations[i]));
-  });
-
-  // The blue arc beside the sneakers spins and separates as the circle opens.
-  const spin = ease(t,.025,.68);
-  const fracture = ease(t,.36,.78);
-  arcLayer.style.left = `${box.left}px`;
-  arcLayer.style.top = `${box.top}px`;
-  arcLayer.style.width = `${box.width}px`;
-  arcLayer.style.height = `${box.height}px`;
-  arcLayer.style.opacity = ease(t,.025,.09)*(1-ease(t,.67,.87));
-  arcLayer.style.fill = drops[index].blue;
-  arcSpin.setAttribute('transform',`translate(470 ${700-70*spin}) rotate(${spin*-230}) scale(${1+.3*Math.sin(Math.PI*spin)}) translate(-470 -700)`);
-  fragments.forEach((fragment,i) => {
-    const direction = i-1;
-    const x = direction*250*fracture;
-    const y = (i === 1 ? -180 : 120)*fracture;
-    const pivot = 225+i*250;
-    fragment.setAttribute('transform',`translate(${x} ${y}) rotate(${direction*42*fracture} ${pivot} 700)`);
+  circles.forEach((circle,i) => {
+    const target = destinations[i];
+    const spread = ease(t,.46,.91);
+    const bend = Math.sin(Math.PI*split);
+    const direction = i === 0 ? -1 : 1;
+    const x = mix(cx,target.x,spread) + direction*22*unit*bend;
+    const y = mix(cy,target.y,split) - 65*unit*bend;
+    circle.setAttribute('cx',x);
+    circle.setAttribute('cy',y);
+    circle.setAttribute('rx',mix(circleX,target.rx,split));
+    circle.setAttribute('ry',mix(circleY,target.ry,split));
   });
 }
 
