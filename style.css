@@ -24,3 +24,7 @@ dialog{background:#fefefe;color:#111;border:3px solid #111;border-radius:30px;wi
 @media (prefers-reduced-motion:reduce){
   #encore{display:none}
 }
+
+@media (prefers-reduced-motion:no-preference){
+  .small-disc{opacity:var(--small-opacity,1);fill:var(--small-fill)}
+}

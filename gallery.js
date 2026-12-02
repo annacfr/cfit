@@ -16,8 +16,8 @@ function artwork(d,i,index){
   <filter id="flow-${prefix}" x="-8%" y="-20%" width="116%" height="140%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".003 .005" numOctaves="1" seed="3" result="noise"/><feDisplacementMap in="SourceGraphic" in2="noise" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter>
   </defs><ellipse class="disc" cx="470.5" cy="500" rx="449.5" ry="461" fill="${d.circle}"/>
   ${image('hash',41,51,155,160)}${image('spark',603,412,97,96)}
-  <path fill="${d.blue}" d="M520 585C654 524 784 492 830 542C897 621 607 811 409 838C570 791 790 635 756 563C733 519 608 551 520 585ZM260 700C153 783 100 862 177 870C222 876 273 864 334 849C246 870 161 865 165 818C168 780 218 730 260 700Z"/>
-  <ellipse cx="138" cy="1031" rx="92" ry="95.5" fill="${d.circle}"/><ellipse cx="710.5" cy="1099" rx="122" ry="128" fill="${d.circle}"/>
+  <path class="orbit" fill="${d.blue}" d="M520 585C654 524 784 492 830 542C897 621 607 811 409 838C570 791 790 635 756 563C733 519 608 551 520 585ZM260 700C153 783 100 862 177 870C222 876 273 864 334 849C246 870 161 865 165 818C168 780 218 730 260 700Z"/>
+  <ellipse class="small-disc" cx="138" cy="1031" rx="92" ry="95.5" fill="${d.circle}"/><ellipse class="small-disc" cx="710.5" cy="1099" rx="122" ry="128" fill="${d.circle}"/>
   <g class="pair">${image('hightops',225,355,335,763)}</g>${header}
   <g filter="url(#flow-${prefix})"><g mask="url(#wave-${prefix})"><rect x="10" y="1077" width="925" height="284" fill="${d.blue}"/></g></g>${caption}</svg>`;
 }
@@ -43,51 +43,59 @@ dialog.querySelector('.close').onclick=()=>dialog.close();
 menu.onclick=()=>dialog.close();
 dialog.addEventListener('click',e=>{if(e.target===dialog){const b=dialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close();}});
 
+
 const ns = 'http://www.w3.org/2000/svg';
 const liquid = document.createElementNS(ns, 'svg');
 liquid.classList.add('liquid');
 liquid.setAttribute('aria-hidden', 'true');
-const drop = document.createElementNS(ns, 'path');
-liquid.append(drop);
-const beads = [[-.65,-.48,.027], [.28,-.72,.016], [.68,-.2,.038], [-.3,.32,.018]].map(([dx,dy,size]) => {
-  const bead = document.createElementNS(ns,'circle');
-  liquid.append(bead);
-  return {bead,dx,dy,size};
-});
+// A soft union gives the separating circles a rounded, narrowing connection.
+liquid.innerHTML = `<defs>
+  <filter id="circle-union" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="5" result="soft"/>
+    <feColorMatrix in="soft" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -8"/>
+  </filter>
+</defs><g filter="url(#circle-union)"><ellipse/><ellipse/></g>`;
+const circles = [...liquid.querySelectorAll('ellipse')];
 gallery.append(liquid);
 
 function ease(value, start, end) {
   const t = Math.min(1, Math.max(0, (value - start) / (end - start)));
-  return t*t*(3-2*t);
+  return t*t*t*(t*(t*6-15)+10);
 }
 
-// Four smooth cubic segments blend from an ellipse to a pear-shaped drop.
-function outline(bend) {
-  const k = .552285;
-  const neck = k * (1 - .93*bend);
-  const tip = -1 - .48*bend;
-  const waist = .22*bend;
-  return `M0 ${tip} C${neck} ${tip} 1 ${waist-k} 1 ${waist}
-    C1 ${waist+k} ${k} 1 0 1 C${-k} 1 -1 ${waist+k} -1 ${waist}
-    C-1 ${waist-k} ${-neck} ${tip} 0 ${tip}Z`;
+function mix(a, b, t) {
+  return a + (b-a)*t;
 }
+
+function mixColour(from, to, t) {
+  const channels = [1,3,5].map(offset =>
+    Math.round(mix(parseInt(from.slice(offset,offset+2),16), parseInt(to.slice(offset,offset+2),16), t))
+  );
+  return `rgb(${channels.join(',')})`;
+}
+
 let frame = 0;
 let active = -1;
 function render() {
   frame = 0;
   if (reduce.matches) {
-    for (const {section} of scenes) section.inert = false;
+    for (const {section} of scenes) {
+      section.inert = false;
+      section.style.removeProperty('--zoom');
+      section.style.removeProperty('--small-opacity');
+      section.style.removeProperty('--small-fill');
+    }
     active = -1;
     return;
   }
   const stride = scenes[1].track.offsetTop - scenes[0].track.offsetTop;
-  const position = Math.max(0, Math.min(drops.length, scrollY / stride));
-  const index = Math.min(drops.length - 1, Math.floor(position));
-  const t = position - index;
-  const current = t < .52 ? index : index + 1;
+  const position = Math.max(0, Math.min(drops.length, scrollY/stride));
+  const index = Math.min(drops.length-1, Math.floor(position));
+  const t = position-index;
+  const current = t < .46 ? index : index+1;
   if (active !== current) {
     scenes.forEach(({section}, i) => {
-      section.classList.toggle('visible', i === current);
+      section.classList.toggle('visible',i === current);
       section.inert = i !== current;
     });
     active = current;
@@ -96,35 +104,46 @@ function render() {
   const box = scene.poster.getBoundingClientRect();
   const width = document.documentElement.clientWidth;
   const height = scene.section.clientHeight;
-  const cx = box.left + box.width / 2;
-  const cy = box.top + box.height * 500 / 1672;
-  const rx = box.width * 449.5 / 941;
-  const ry = box.height * 461 / 1672;
-  const cover = Math.hypot(width / 2, Math.max(cy,height-cy)) * 1.15;
-  const grow = ease(t,.035,.49);
-  const drain = ease(t,.56,.96);
-  const bend = Math.sin(Math.PI * drain);
-  const x = cx + width * .14 * drain;
-  const y = cy + height * .32 * drain;
-  const sx = (rx + (cover-rx)*grow) * (1-drain) * (1-.32*bend);
-  const sy = (ry + (cover-ry)*grow) * (1-drain);
-  scene.section.style.setProperty('--zoom', current === index ? 1 + (cover/rx - 1)*grow : 1);
-  scene.warp.setAttribute('scale', String(55 * (current === index ? grow : 1-drain)));
-  liquid.style.opacity = ease(t,.035,.32);
-  liquid.style.fill = drops[index].circle;
-  drop.setAttribute('d', outline(drain));
-  drop.setAttribute('transform', `translate(${x} ${y}) rotate(${-16*bend}) scale(${sx} ${sy})`);
-  for (const {bead,dx,dy,size} of beads) {
-    const spread = Math.min(width,height) * drain;
-    bead.setAttribute('cx', x + dx*spread);
-    bead.setAttribute('cy', y + dy*spread);
-    bead.setAttribute('r', Math.min(width,height)*size*bend);
-  }
+  const unit = box.width/941;
+  const cx = box.left+470.5*unit;
+  const cy = box.top+500*unit;
+  const rx = 449.5*unit;
+  const ry = 461*unit;
+  const cover = Math.hypot(width/2,Math.max(cy,height-cy))*1.15;
+  const grow = ease(t,.035,.44);
+  const split = ease(t,.44,.94);
+  const colour = mixColour(drops[index].circle,drops[(index+1)%drops.length].circle,ease(t,.88,.99));
+  const circleX = mix(rx,cover,grow);
+  const circleY = mix(ry,cover,grow);
+  const destinations = [
+    {x:box.left+138*unit,y:box.top+1031*unit,rx:92*unit,ry:95.5*unit},
+    {x:box.left+710.5*unit,y:box.top+1099*unit,rx:122*unit,ry:128*unit}
+  ];
+
+  scene.section.style.setProperty('--zoom',current === index ? circleX/rx : 1);
+  scene.section.style.setProperty('--small-opacity',current === index ? 1 : ease(t,.96,1));
+  scene.section.style.setProperty('--small-fill',current === index ? drops[index].circle : colour);
+  scene.warp.setAttribute('scale',String(55*(current === index ? grow : 1-split)));
+  liquid.style.opacity = ease(t,.035,.25)*(1-ease(t,.96,1));
+  liquid.style.fill = colour;
+  circles.forEach((circle,i) => {
+    const target = destinations[i];
+    const spread = ease(t,.46,.91);
+    const bend = Math.sin(Math.PI*split);
+    const direction = i === 0 ? -1 : 1;
+    const x = mix(cx,target.x,spread) + direction*22*unit*bend;
+    const y = mix(cy,target.y,split) - 65*unit*bend;
+    circle.setAttribute('cx',x);
+    circle.setAttribute('cy',y);
+    circle.setAttribute('rx',mix(circleX,target.rx,split));
+    circle.setAttribute('ry',mix(circleY,target.ry,split));
+  });
 }
+
 function schedule() {
   if (!frame) frame = requestAnimationFrame(render);
 }
-addEventListener('scroll', schedule, {passive:true});
-addEventListener('resize', schedule);
-reduce.addEventListener('change', schedule);
+addEventListener('scroll',schedule,{passive:true});
+addEventListener('resize',schedule);
+reduce.addEventListener('change',schedule);
 render();
