@@ -3,7 +3,7 @@
 .poster{width:min(100%,max(56.28svh,510px));position:relative;aspect-ratio:941/1672;container-type:inline-size}
 @media(min-aspect-ratio:1/1){.poster{width:min(100%,max(56.28svh,430px))}}
 .poster svg.scene{display:block;width:100%;height:100%;overflow:visible}
-.scene image{pointer-events:none}.disc{transform-box:fill-box;transform-origin:center;transform:scale(var(--zoom,1))}
+.scene image{pointer-events:none}
 .pair{transform-origin:365px 350px;animation:swing 6.8s ease-in-out infinite alternate}.collection:nth-child(2) .pair{animation-delay:-2.7s}.collection:nth-child(3) .pair{animation-delay:-4s}
 @keyframes swing{from{transform:rotate(-2.2deg)}to{transform:rotate(2.2deg)}}
 .hit{position:absolute;display:grid;place-items:center;color:#fff;text-decoration:none;background:transparent;border:0;border-radius:50%;cursor:pointer;padding:0;touch-action:manipulation}
@@ -15,9 +15,10 @@ dialog{background:#fefefe;color:#111;border:3px solid #111;border-radius:30px;wi
 .liquid{display:none}
 @media (prefers-reduced-motion:no-preference){
   .track{height:145svh}
-  .track:last-of-type{height:100dvh}
-  .track .collection{position:fixed;inset:0;min-height:0;visibility:hidden;pointer-events:none}
+  .track:last-of-type{height:100svh}
+  .track .collection{position:fixed;inset:0 0 auto;height:100svh;min-height:0;visibility:hidden;pointer-events:none}
   .track .collection.visible{visibility:visible;pointer-events:auto}
+  .track .collection:not(.visible) .pair{animation-play-state:paused}
   .track .poster{width:min(100%,56.28svh)}
   .liquid{display:block;position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;overflow:hidden}
 }
